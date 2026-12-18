@@ -1,89 +1,50 @@
 import { swapText } from "./swap-text";
-import {
-	labelText,
-	labelTone,
-	MAX_ROUNDS,
-	REVIEW,
-	type Run,
-	runs,
-	type Step,
-	stations,
-} from "./factory-runs";
+import { labelText, labelTone, MAX_ROUNDS, REVIEW, type Run, runs, type Step, stations } from "./factory-runs";
 
-const STEP_MS = 1300;
-const LOG_LINES = 6;
+const STEP_MS = 1600;
 
-/** Animates issue #42 through the stations of one factory figure. */
+/** Moves issue #42 through the stations of one factory figure. */
 export function mountFactory(figure: HTMLElement) {
-	const track = figure.querySelector<HTMLElement>("[data-track]");
-	const issue = figure.querySelector<HTMLElement>("[data-issue]");
 	const chip = figure.querySelector<HTMLElement>("[data-label]");
-	const log = figure.querySelector<HTMLElement>("[data-log]");
+	const now = figure.querySelector<HTMLElement>("[data-now]");
+	const actor = figure.querySelector<HTMLElement>("[data-actor]");
+	const text = figure.querySelector<HTMLElement>("[data-text]");
 	const status = figure.querySelector("[data-status-text]");
 	const nodes = [...figure.querySelectorAll<HTMLElement>("[data-station]")];
 	const buttons = [...figure.querySelectorAll<HTMLButtonElement>("[data-run]")];
-	if (!track || !issue || !chip || !log) return;
+	if (!chip || !now || !actor || !text) return;
 
 	let token = 0;
-	let current = 0;
+	const last = stations.length - 1;
 
-	const place = () => {
-		const node = nodes[current]?.querySelector(".factory-node");
-		if (!node) return;
-		const box = track.getBoundingClientRect();
-		const dot = node.getBoundingClientRect();
-		const half = { x: issue.offsetWidth / 2, y: issue.offsetHeight / 2 };
-		const clamp = (value: number, min: number, max: number) =>
-			Math.min(Math.max(value, min), Math.max(min, max));
-		const x = clamp(dot.left + dot.width / 2 - box.left, half.x, box.width - half.x);
-		const y = clamp(dot.top + dot.height / 2 - box.top, half.y, box.height - half.y);
-		issue.style.setProperty("--x", `${x}px`);
-		issue.style.setProperty("--y", `${y}px`);
-	};
-
-	const addLine = (step: Step, changed: boolean) => {
-		const line = document.createElement("li");
-		line.className = "factory-line";
-		line.style.setProperty("--tone", labelTone(step.label));
-		line.innerHTML = '<span class="factory-actor"></span><span class="factory-text"></span>';
-		line.children[0].textContent = step.actor;
-		line.children[1].textContent = step.text;
-		if (changed) {
-			const tag = document.createElement("span");
-			tag.className = "factory-tag";
-			tag.textContent = labelText(step.label);
-			line.append(tag);
-		}
-		log.append(line);
-		while (log.children.length > LOG_LINES) log.firstElementChild?.remove();
-	};
-
-	const show = (step: Step, previous: Step | undefined, round: number) => {
-		current = step.station;
-		const seen = new Set(nodes.filter((n) => n.dataset.state !== "idle").map((n) => nodes.indexOf(n)));
+	const show = (step: Step, round: number) => {
 		nodes.forEach((node, index) => {
-			if (index === current) node.dataset.state = "active";
-			else node.dataset.state = seen.has(index) ? "done" : "idle";
+			if (index === step.station) node.dataset.state = "active";
+			else if (node.dataset.state === "active") node.dataset.state = "done";
 		});
 		figure.style.setProperty("--tone", labelTone(step.label));
+		figure.style.setProperty("--p", String(step.station / last));
 		swapText(chip, labelText(step.label));
-		place();
-		addLine(step, !previous || previous.label !== step.label);
-		const text =
-			step.station === REVIEW ? `Review round ${round} of ${MAX_ROUNDS}` : stations[step.station].name;
-		swapText(status, text);
+
+		actor.textContent = step.actor;
+		text.textContent = step.text;
+		now.classList.remove("is-swapping");
+		void now.offsetWidth;
+		now.classList.add("is-swapping");
+
+		const label = step.station === REVIEW ? `Review round ${round} of ${MAX_ROUNDS}` : stations[step.station].name;
+		swapText(status, label);
 	};
 
 	const play = async (run: Run) => {
 		const mine = ++token;
 		buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.run === run.id)));
 		for (const node of nodes) node.dataset.state = "idle";
-		log.replaceChildren();
 		let round = 0;
-		for (const [index, step] of run.steps.entries()) {
+		for (const step of run.steps) {
 			if (mine !== token) return;
 			if (step.station === REVIEW) round += 1;
-			show(step, run.steps[index - 1], round);
+			show(step, round);
 			await new Promise((resolve) => setTimeout(resolve, STEP_MS));
 		}
 		if (mine === token) swapText(status, run.end);
@@ -95,8 +56,6 @@ export function mountFactory(figure: HTMLElement) {
 			if (run) play(run);
 		});
 	});
-
-	new ResizeObserver(place).observe(track);
 
 	const observer = new IntersectionObserver(
 		(entries) => {
