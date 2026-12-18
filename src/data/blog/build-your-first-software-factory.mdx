@@ -1,0 +1,307 @@
+---
+title: "How to build your first Software Factory with agents"
+description: "Stripe merges more than 1,300 PRs a week that no human wrote. What a Software Factory is, the seven pieces every one has, and how to build the most basic one this weekend with a repo, GitHub Actions and Claude."
+pubDate: 2026-12-15
+cover: "/images/blog/covers/spinners.webp"
+coverAlt: "Diego Velázquez, The Spinners, 1657"
+coverCredit: "Diego Velázquez, *The Spinners*, 1657"
+tags: ["agents", "github actions"]
+---
+
+import Badge from "@/components/blog/badge.astro";
+import Tweet from "@/components/blog/embeds/tweet.astro";
+import FactoryPipeline from "@/components/blog/figures/factory-pipeline.astro";
+
+<Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2">Stripe</Badge> merges more than 1,300 PRs a week where no human wrote a single line. It's not magic: it's a factory.
+
+And it's not just Stripe. <Badge href="https://mastra.ai/blog/introducing-custom-factory-program">Mastra</Badge> says its factory solves 70% of its issues. <Badge href="https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents">GitHub</Badge> measures that more than 40% of the PRs on the platform already start with a first draft from an agent.
+
+The good news: you can build the most basic version this weekend with a repo, GitHub Actions and Claude.
+
+## 1. What a Software Factory is
+
+A Software Factory is a system that takes raw work (a bug, an idea, a request in Slack) and turns it into a PR ready for review, using agents at every stage.
+
+The difference from using Claude Code or Cursor in your editor is just one: you're not sitting next to it. Stripe calls them <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents">unattended agents</Badge>: nobody watches or guides them while they work.
+
+Think of it as an assembly line:
+
+- Raw material: issues, tickets, messages, production alerts.
+- Stations: agents with a single job each (analyze, specify, code, review).
+- Quality control: tests, types, linters and CI. Not opinions.
+- Finished product: a PR that a human approves and merges.
+
+<figure>
+  <img src="/images/blog/software-factory-floors.webp" alt="A cutaway of a four floor factory where robots receive envelopes, draft plans, pack boxes and load a truck" />
+  <figcaption>Every floor does one job, and the work only moves down.</figcaption>
+</figure>
+
+## 2. What it's for (and why everyone is building one)
+
+It's so your backlog stops depending on your hours. The teams that built one report this:
+
+| Team | Result |
+| --- | --- |
+| <Badge href="https://vercel.com/blog/building-a-software-factory-for-ai-sdk">Vercel</Badge> | In 4 weeks, the factory writes between 25% and 35% of merged PRs on the AI SDK and closes 70% to 80% of issues |
+| <Badge href="https://runway.com/news/engineering/building-a-software-factory">Runway</Badge> | Cloud agents went from 0.1% of PRs in June to 38% in October, and merged PRs per week doubled |
+| <Badge href="https://posthog.com/newsletter/software-factories">PostHog</Badge> | Agents write about 70% of PRs, and humans still skim at least 80% |
+| <Badge href="https://mastra.ai/blog/introducing-custom-factory-program">Mastra</Badge> | 70% of issues solved by the factory, 6 times more PRs |
+
+The real benefits, beyond the numbers:
+
+- Parallel work. Ten issues don't wait in line: each one runs in its own environment.
+- A repeatable process. Every PR goes through the same stages and the same checks, always.
+- Your role changes. You stop writing maintenance code and move to deciding what to build and reviewing.
+- It gets better over time. Every mistake you corrected once becomes a rule or a check, and it doesn't come back.
+
+The cost nobody puts in the thread: the bottleneck moves to review.
+
+## 3. What you need: the 7 pieces
+
+Every factory, from the smallest one to Stripe's, has the same seven pieces. What changes is how sophisticated each one is.
+
+| Piece | What it's for | Simple version | Enterprise version |
+| --- | --- | --- | --- |
+| Input | Where work comes in | A label on a GitHub issue | Slack, Linear, production alerts |
+| State | Knowing what stage each task is in | Labels: `factory:spec`, `factory:build` | A board with columns and rules |
+| Isolated environment | So the agent doesn't break anything outside its box | The GitHub Actions runner | Devboxes or microVMs per task |
+| Agent | The one that thinks and writes code | Claude Code via `claude-code-action` | Its own harness (Stripe uses a fork of goose) |
+| Context | What the agent knows about your repo | `CLAUDE.md`, `AGENTS.md`, skills | Hundreds of internal tools via MCP |
+| Verifiers | What decides whether the code works | Typecheck, lint, tests, build | E2E, preview deploys, formal methods |
+| Identity and permissions | Who signs and what it can touch | A GitHub App + branch protection | Per-team policies, auditing |
+
+The most underrated piece is state with labels. <Badge href="https://blog.cloudflare.com/astro-issue-triage">Cloudflare</Badge> built a factory for the Astro repo and realized the whole pipeline was a state machine driven by issue labels, with no state of its own. That makes it easy to debug: you look at the issue and you know where it is.
+
+## 4. The steps of the pipeline
+
+Almost every factory follows the same six stages, with a correction loop in the middle.
+
+1. Intake: the work comes in: a labeled issue, a Slack message, a Linear ticket. There's usually a triage step here that classifies and drops whatever isn't clear.
+2. Spec: an agent turns the request into verifiable acceptance criteria. It's the most important stage and the most skipped.
+3. Build: the agent implements in an isolated environment, on its own branch.
+4. Verification: deterministic checks: types, lint, tests, build, preview. If it fails, it goes back to build.
+5. Review: another agent, with another prompt, reviews against the spec. If it asks for changes, it goes back to build. On the third round, it stops and lets you know.
+6. Human merge: you approve and merge.
+
+<FactoryPipeline />
+
+## 5. Your first factory: GitHub Issues + Actions + Claude
+
+The most basic version uses only what you already have: a repo, GitHub Actions and the official Claude Code action. It's three workflows and five labels.
+
+### Step 1: identity and permissions
+
+Don't give the agent your account. Install the Claude GitHub App only on the test repo (from Claude Code, run `/install-github-app`) and add the `ANTHROPIC_API_KEY` secret.
+
+Then protect `main`:
+
+- A required PR and required CI to merge.
+- The agent never merges. You do.
+- A `CODEOWNERS` that makes you the owner of `tests/` and `.github/`, so the agent doesn't "fix" a test by deleting it.
+
+### Step 2: labels are your state machine
+
+| Label | Who adds it | What it triggers |
+| --- | --- | --- |
+| `factory:ready` | You | The agent writes the spec, implements and opens the PR |
+| `factory:changes` | The reviewer or CI | The agent fixes it on the same PR |
+| `factory:human` | The reviewer | Asks you for a review |
+| `factory:blocked` | The round limit | Nothing: it tells you to take a look |
+
+### Step 3: the repo's context
+
+A short `CLAUDE.md` with what a new dev would need on their first day:
+
+```markdown
+# Project
+Next.js 16 + TypeScript + Postgres.
+
+## Commands
+pnpm typecheck · pnpm lint · pnpm test · pnpm build
+
+## Rules
+- Never modify existing tests to make them pass.
+- One PR per issue. Branch: factory/<number>-<slug>.
+- If something is ambiguous, comment on the issue and add factory:blocked.
+```
+
+And an issue template with four fields: goal, acceptance criteria, out of scope, relevant files. This template is worth more than any prompt.
+
+### Step 4: the workflow that builds
+
+```yaml
+# .github/workflows/factory-build.yml
+name: factory-build
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+jobs:
+  build:
+    if: github.event.label.name == 'factory:ready'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Solve issue #${{ github.event.issue.number }}: write the spec
+            with acceptance criteria, implement until typecheck, lint
+            and tests pass, and open a PR.
+          claude_args: --max-turns 40 --allowedTools "Bash(pnpm:*),Bash(git:*),Bash(gh pr create:*)"
+```
+
+### Step 5: CI + reviewer + round limit
+
+```yaml
+# .github/workflows/factory-review.yml
+name: factory-review
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+jobs:
+  ci:
+    if: startsWith(github.head_ref, 'factory/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install && pnpm typecheck && pnpm lint && pnpm test
+
+  review:
+    needs: ci
+    if: always() && startsWith(github.head_ref, 'factory/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Max 3 rounds
+        run: |
+          n=$(gh pr view $PR --json comments --jq '[.comments[] | select(.body | contains("factory-review"))] | length')
+          if [ "$n" -ge 3 ]; then gh pr edit $PR --add-label factory:blocked; exit 1; fi
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review the PR against its spec. CI result: ${{ needs.ci.result }}.
+            Start your comment with <!-- factory-review -->.
+            If CI failed or something is missing: factory:changes. If it's good: factory:human.
+```
+
+### Step 6: the correction loop
+
+```yaml
+# .github/workflows/factory-fix.yml
+name: factory-fix
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+jobs:
+  fix:
+    if: github.event.label.name == 'factory:changes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Apply the latest factory-review comment, push to the same
+            branch and remove the factory:changes label.
+```
+
+If the repo is already connected to Vercel, every PR gets its preview deploy without configuring anything. When you want to level up, add an E2E job with Playwright against that URL.
+
+## 6. How the big ones do it
+
+They all use the same seven pieces. The difference is how much they invested in the environment and in verification.
+
+| Who | Input | How it works | The number |
+| --- | --- | --- | --- |
+| Stripe (Minions) | Slack | A fork of goose in an isolated devbox, mixing agent steps with fixed steps | 1,300+ merged PRs a week, no human code |
+| Mastra | Slack (Shipyard) + board | A board of stages, prioritized by impact and effort | 70% of issues, 6x PRs |
+| Lauren Tan and Grok Bot | Team tasks | Deterministic verification around everything | 11,000 PRs in a month, ~0.5% reverted |
+| Linear | Delegated issue | Claude Code or Codex in a cloud sandbox, draft PR | Sandbox billed every 5 minutes |
+| GitHub | Assigned issue | An agent in Actions with a firewall, opens a PR | A team of 10, 500+ PRs a week |
+
+### Stripe: one emoji, one PR
+
+An engineer reacts with an emoji in Slack and a devbox spins up with an agent inside. The flow mixes agent steps with fixed steps (git, linters, tests): every deterministic step is one less thing that can fail. And with 1,300 PRs a week, a human still reviews every one of them.
+
+### Mastra: the factory as a board
+
+Anyone on the team hands a bug to Shipyard, their Slack agent, and a board moves it through Intake, Triage, Planning, Build and Review until it becomes a PR. Every issue is scored by impact and effort, and it's <Badge href="https://github.com/mastra-ai/template-factory">open source</Badge>.
+
+### Lauren Tan (@poteto): verification is the product
+
+Her Grok Bot team shipped 11,000 PRs in a month with about 0.5% reverted. Her rule, the most useful one in this article:
+
+> Every correction you make to an agent has to become a check, not another prompt line.
+
+A lint rule, a type or a test that makes it impossible to repeat the mistake. There, for example, `useEffect` is banned by lint in product code.
+
+<Tweet id="2121673563489140863" />
+
+So you don't start from scratch:
+
+- <Badge href="https://vercel.com/kb/guide/eve-software-factory">Eve software factory</Badge> from Vercel: a `factory` label and four stations up to a draft PR.
+- <Badge href="https://github.com/warpdotdev/oz-for-oss">oz-for-oss</Badge> from Warp: skills for triage, spec, implementation, review and verification.
+
+## 7. What nobody tells you
+
+The factories that fail almost never fail because of the model. They fail because of this:
+
+- Garbage in, garbage out. An issue that says "search is broken" gives you a bad PR, even with the best model on the market. The spec is your bottleneck.
+- An LLM reviewer isn't enough. If the author and the reviewer are the same model, they share blind spots. The real judge is the tests.
+- Human review gets saturated. <Badge href="https://x.com/dexhorthy/article/2080697380379427275">Dex Horthy</Badge> went viral explaining why factories fail: agents optimize for solving the task, not for leaving maintainable code. That's why Stripe still reviews every PR.
+- With no limits, the loop burns your money. A maximum of rounds, of turns and a timeout per job. One night with no brakes is your bill for the month.
+- An issue can be an attack. There's already been a case where an issue could make the action leak secrets. Only trusted people trigger the factory, and zero production secrets on the runner.
+
+Do you need a sandbox? Yes, but not a sophisticated one: a disposable environment, with no secrets and restricted network access. The GitHub Actions runner already does the job.
+
+## 8. Your plan for this weekend
+
+Don't start with Stripe's factory. Start with one station that works, and add the next one when you trust the previous one.
+
+- Saturday morning: test repo, GitHub App, branch protection, `CODEOWNERS` and the five labels.
+- Saturday afternoon: `CLAUDE.md`, the issue template and the `factory-build` workflow. Try it with three small bugs.
+- Sunday morning: required CI and the `factory-review` workflow with the 3-round limit.
+- Sunday afternoon: the `factory-fix` loop. Leave five issues with `factory:ready` and go to sleep.
+- Monday: review the PRs. Turn every mistake you see into a test or a lint rule, not one more prompt line.
+
+<figure>
+  <img src="/images/blog/software-factory-night.webp" alt="A man asleep on a couch while, through the window, a lit factory keeps working with robots" />
+  <figcaption>The whole point: the line keeps moving while you sleep.</figcaption>
+</figure>
+
+## Further reading
+
+- <Badge href="https://vercel.com/kb/guide/eve-software-factory">Software Factory with eve</Badge>, the Vercel guide.
+- <Badge href="https://vercel.com/blog/building-a-software-factory-for-ai-sdk">How Vercel built the AI SDK factory</Badge>.
+- Stripe Minions, the unattended agents, <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents">part 1</Badge> and <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2">part 2</Badge>.
+- <Badge href="https://github.com/mastra-ai/template-factory">Mastra Factory</Badge>, open source, with a board from issues to PRs.
+- <Badge href="https://x.com/dexhorthy/article/2080697380379427275">Why factories fail</Badge>, the viral thread by Dex Horthy.
+
+What would you give your factory first, the small bugs nobody wants to touch or new features? Do you have a factory running already?
+
+I first wrote this as an <Badge href="https://x.com/francogalfredev/status/2132861438385406035">article on X</Badge>. If it helped you, a like over there goes a long way.
+
+<Tweet id="2132861438385406035" />
