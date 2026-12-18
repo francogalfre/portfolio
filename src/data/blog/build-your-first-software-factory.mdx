@@ -12,9 +12,9 @@ import Badge from "@/components/blog/badge.astro";
 import Tweet from "@/components/blog/embeds/tweet.astro";
 import FactoryPipeline from "@/components/blog/figures/factory-pipeline.astro";
 
-<Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2">Stripe</Badge> merges more than 1,300 PRs a week where no human wrote a single line. It's not magic: it's a factory.
+<Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2" logo="https://svgl.app/library/stripe.svg" logoAlt="Stripe">Stripe</Badge> merges more than 1,300 PRs a week where no human wrote a single line. It's not magic: it's a factory.
 
-And it's not just Stripe. <Badge href="https://mastra.ai/blog/introducing-custom-factory-program">Mastra</Badge> says its factory solves 70% of its issues. <Badge href="https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents">GitHub</Badge> measures that more than 40% of the PRs on the platform already start with a first draft from an agent.
+And it's not just Stripe. <Badge href="https://mastra.ai/blog/introducing-custom-factory-program" logo="https://svgl.app/library/mastra-icon-light.svg" logoAlt="Mastra">Mastra</Badge> says its factory solves 70% of its issues. <Badge href="https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents" logo="https://svgl.app/library/github_light.svg" logoAlt="GitHub">GitHub</Badge> measures that more than 40% of the PRs on the platform already start with a first draft from an agent.
 
 The good news: you can build the most basic version this weekend with a repo, GitHub Actions and Claude.
 
@@ -42,10 +42,10 @@ It's so your backlog stops depending on your hours. The teams that built one rep
 
 | Team | Result |
 | --- | --- |
-| <Badge href="https://vercel.com/blog/building-a-software-factory-for-ai-sdk">Vercel</Badge> | In 4 weeks, the factory writes between 25% and 35% of merged PRs on the AI SDK and closes 70% to 80% of issues |
-| <Badge href="https://runway.com/news/engineering/building-a-software-factory">Runway</Badge> | Cloud agents went from 0.1% of PRs in June to 38% in October, and merged PRs per week doubled |
-| <Badge href="https://posthog.com/newsletter/software-factories">PostHog</Badge> | Agents write about 70% of PRs, and humans still skim at least 80% |
-| <Badge href="https://mastra.ai/blog/introducing-custom-factory-program">Mastra</Badge> | 70% of issues solved by the factory, 6 times more PRs |
+| <Badge href="https://vercel.com/blog/building-a-software-factory-for-ai-sdk" logo="https://svgl.app/library/vercel.svg" logoAlt="Vercel">Vercel</Badge> | In 4 weeks, the factory writes between 25% and 35% of merged PRs on the AI SDK and closes 70% to 80% of issues |
+| <Badge href="https://runway.com/news/engineering/building-a-software-factory" logo="https://svgl.app/library/runway.svg" logoAlt="Runway">Runway</Badge> | Cloud agents went from 0.1% of PRs in June to 38% in October, and merged PRs per week doubled |
+| <Badge href="https://posthog.com/newsletter/software-factories" logo="https://svgl.app/library/posthog.svg" logoAlt="PostHog">PostHog</Badge> | Agents write about 70% of PRs, and humans still skim at least 80% |
+| <Badge href="https://mastra.ai/blog/introducing-custom-factory-program" logo="https://svgl.app/library/mastra-icon-light.svg" logoAlt="Mastra">Mastra</Badge> | 70% of issues solved by the factory, 6 times more PRs |
 
 The real benefits, beyond the numbers:
 
@@ -70,7 +70,7 @@ Every factory, from the smallest one to Stripe's, has the same seven pieces. Wha
 | Verifiers | What decides whether the code works | Typecheck, lint, tests, build | E2E, preview deploys, formal methods |
 | Identity and permissions | Who signs and what it can touch | A GitHub App + branch protection | Per-team policies, auditing |
 
-The most underrated piece is state with labels. <Badge href="https://blog.cloudflare.com/astro-issue-triage">Cloudflare</Badge> built a factory for the Astro repo and realized the whole pipeline was a state machine driven by issue labels, with no state of its own. That makes it easy to debug: you look at the issue and you know where it is.
+The most underrated piece is state with labels. <Badge href="https://blog.cloudflare.com/astro-issue-triage" logo="https://svgl.app/library/cloudflare.svg" logoAlt="Cloudflare">Cloudflare</Badge> built a factory for the Astro repo and realized the whole pipeline was a state machine driven by issue labels, with no state of its own. That makes it easy to debug: you look at the issue and you know where it is.
 
 ## 4. The steps of the pipeline
 
@@ -260,32 +260,17 @@ A lint rule, a type or a test that makes it impossible to repeat the mistake. Th
 
 <Tweet id="2121673563489140863" />
 
-So you don't start from scratch:
-
-- <Badge href="https://vercel.com/kb/guide/eve-software-factory">Eve software factory</Badge> from Vercel: a `factory` label and four stations up to a draft PR.
-- <Badge href="https://github.com/warpdotdev/oz-for-oss">oz-for-oss</Badge> from Warp: skills for triage, spec, implementation, review and verification.
-
 ## 7. What nobody tells you
 
 The factories that fail almost never fail because of the model. They fail because of this:
 
 - Garbage in, garbage out. An issue that says "search is broken" gives you a bad PR, even with the best model on the market. The spec is your bottleneck.
 - An LLM reviewer isn't enough. If the author and the reviewer are the same model, they share blind spots. The real judge is the tests.
-- Human review gets saturated. <Badge href="https://x.com/dexhorthy/article/2080697380379427275">Dex Horthy</Badge> went viral explaining why factories fail: agents optimize for solving the task, not for leaving maintainable code. That's why Stripe still reviews every PR.
+- Human review gets saturated. <Badge href="https://x.com/dexhorthy/article/2080697380379427275" logo="https://svgl.app/library/x.svg" logoAlt="X">Dex Horthy</Badge> went viral explaining why factories fail: agents optimize for solving the task, not for leaving maintainable code. That's why Stripe still reviews every PR.
 - With no limits, the loop burns your money. A maximum of rounds, of turns and a timeout per job. One night with no brakes is your bill for the month.
 - An issue can be an attack. There's already been a case where an issue could make the action leak secrets. Only trusted people trigger the factory, and zero production secrets on the runner.
 
 Do you need a sandbox? Yes, but not a sophisticated one: a disposable environment, with no secrets and restricted network access. The GitHub Actions runner already does the job.
-
-## 8. Your plan for this weekend
-
-Don't start with Stripe's factory. Start with one station that works, and add the next one when you trust the previous one.
-
-- Saturday morning: test repo, GitHub App, branch protection, `CODEOWNERS` and the five labels.
-- Saturday afternoon: `CLAUDE.md`, the issue template and the `factory-build` workflow. Try it with three small bugs.
-- Sunday morning: required CI and the `factory-review` workflow with the 3-round limit.
-- Sunday afternoon: the `factory-fix` loop. Leave five issues with `factory:ready` and go to sleep.
-- Monday: review the PRs. Turn every mistake you see into a test or a lint rule, not one more prompt line.
 
 <figure>
   <img src="/images/blog/software-factory-night.webp" alt="A man asleep on a couch while, through the window, a lit factory keeps working with robots" />
@@ -294,14 +279,12 @@ Don't start with Stripe's factory. Start with one station that works, and add th
 
 ## Further reading
 
-- <Badge href="https://vercel.com/kb/guide/eve-software-factory">Software Factory with eve</Badge>, the Vercel guide.
-- <Badge href="https://vercel.com/blog/building-a-software-factory-for-ai-sdk">How Vercel built the AI SDK factory</Badge>.
-- Stripe Minions, the unattended agents, <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents">part 1</Badge> and <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2">part 2</Badge>.
-- <Badge href="https://github.com/mastra-ai/template-factory">Mastra Factory</Badge>, open source, with a board from issues to PRs.
-- <Badge href="https://x.com/dexhorthy/article/2080697380379427275">Why factories fail</Badge>, the viral thread by Dex Horthy.
+- <Badge href="https://vercel.com/kb/guide/eve-software-factory" logo="https://svgl.app/library/vercel.svg" logoAlt="Vercel">Software Factory with eve</Badge>, the Vercel guide.
+- <Badge href="https://vercel.com/blog/building-a-software-factory-for-ai-sdk" logo="https://svgl.app/library/vercel.svg" logoAlt="Vercel">How Vercel built the AI SDK factory</Badge>.
+- The unattended agents at Stripe, <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents" logo="https://svgl.app/library/stripe.svg" logoAlt="Stripe">part 1</Badge> and <Badge href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2" logo="https://svgl.app/library/stripe.svg" logoAlt="Stripe">part 2</Badge>.
+- <Badge href="https://github.com/mastra-ai/template-factory" logo="https://svgl.app/library/mastra-icon-light.svg" logoAlt="Mastra">Mastra Factory</Badge>, open source, with a board from issues to PRs.
+- <Badge href="https://x.com/dexhorthy/article/2080697380379427275" logo="https://svgl.app/library/x.svg" logoAlt="X">Why factories fail</Badge>, the viral thread by Dex Horthy.
 
-What would you give your factory first, the small bugs nobody wants to touch or new features? Do you have a factory running already?
-
-I first wrote this as an <Badge href="https://x.com/francogalfredev/status/2132861438385406035">article on X</Badge>. If it helped you, a like over there goes a long way.
+I first wrote this as an <Badge href="https://x.com/francogalfredev/status/2132861438385406035" logo="https://svgl.app/library/x.svg" logoAlt="X">article on X</Badge>. If it helped you, a like over there goes a long way.
 
 <Tweet id="2132861438385406035" />
